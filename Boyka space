@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سوليتير القمم الثلاث</title>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-crimson-dark: #4a040c;
+      --bg-crimson-mid: #7a0d19;
+      --bg-crimson-light: #9e1526;
+      --gold-light: #ffe793;
+      --gold-mid: #e6b43c;
+      --gold-dark: #8c5a08;
+      --teal-dark: #052624;
+      --teal-mid: #0c4d49;
+      --card-w: clamp(44px, 6.2vw, 72px);
+      --card-h: clamp(62px, 8.8vw, 100px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      color: #fff;
+      background: radial-gradient(circle at 50% 45%, var(--bg-crimson-light) 0%, var(--bg-crimson-mid) 52%, var(--bg-crimson-dark) 100%);
+    }
+
+    /* خلفية الرموز الخفيفة */
+    body::before {
+      content: "♠ ♥ ♦ ♣ ♠ ♥ ♦ ♣ ♠ ♥ ♦ ♣ ♠ ♥ ♦ ♣ ♠ ♥ ♦ ♣ ♠ ♥ ♦ ♣";
+      position: fixed;
+      inset: -20%;
+      font-size: 46px;
+      letter-spacing: 38px;
+      line-height: 85px;
+      color: rgba(0, 0, 0, 0.14);
+      pointer-events: none;
+      z-index: 0;
+      word-break: break-all;
+      transform: rotate(-8deg);
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 14px;
+    }
+
+    /* الشريط العلوي */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .pill-badge {
+      background: rgba(25, 4, 8, 0.72);
+      border: 1.5px solid var(--gold-mid);
+      color: var(--gold-light);
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #3c1418 0%, #1d0609 100%);
+      border: 1.5px solid var(--gold-mid);
+      color: var(--gold-light);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-gold:active {
+      transform: scale(0.95);
+    }
+
+    /* شريط الخصم في الأون لاين */
+    #opponent-bar {
+      display: none;
+      background: rgba(5, 38, 36, 0.88);
+      border: 1.5px solid #2dd4bf;
+      color: #ccfbf1;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* منطقة الأهرامات الثلاثة */
+    .board-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #tableau {
+      position: relative;
+      width: calc(var(--card-w) * 10.6);
+      height: calc(var(--card-h) * 2.55);
+      flex-shrink: 0;
+    }
+
+    .peak-gift {
+      position: absolute;
+      font-size: clamp(20px, 2.8vw, 30px);
+      transform: translate(-50%, -105%);
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.5));
+      transition: opacity 0.3s, transform 0.3s;
+      pointer-events: none;
+    }
+
+    .peak-gift.claimed {
+      opacity: 0.2;
+      transform: translate(-50%, -120%) scale(0.8);
+    }
+
+    /* تصميم الورقة */
+    .card {
+      position: absolute;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 4px 5px;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, top 0.2s ease, left 0.2s ease;
+      border: 1px solid #d4d4d8;
+    }
+
+    .card.face-down {
+      background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%);
+      border: 2px solid #e2e8f0;
+      cursor: default;
+      background-image:
+        radial-gradient(circle, rgba(255,255,255,0.22) 1.5px, transparent 1.5px),
+        linear-gradient(135deg, #1e40af 0%, #172554 100%);
+      background-size: 9px 9px, 100% 100%;
+    }
+
+    .card.playable:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 18px rgba(255, 231, 147, 0.45);
+    }
+
+    .card.hint-glow {
+      box-shadow: 0 0 0 3px #fde047, 0 0 20px #facc15 !important;
+      transform: translateY(-5px) scale(1.04);
+      z-index: 50 !important;
+    }
+
+    .card.shake {
+      animation: cardShake 0.32s ease;
+    }
+
+    @keyframes cardShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    .card.red { color: #dc2626; }
+    .card.black { color: #111827; }
+
+    .card-corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      font-weight: 800;
+      font-size: clamp(12px, 1.6vw, 17px);
+      width: fit-content;
+    }
+
+    .card-corner.bottom {
+      align-self: flex-end;
+      transform: rotate(180deg);
+    }
+
+    .card-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: clamp(18px, 2.7vw, 30px);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    /* الشريط السفلي (السكور، الحزمة، الورقة المفتوحة، الوقت، البونيس) */
+    .bottom-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 10;
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+
+    .score-panel {
+      background: rgba(20, 4, 8, 0.85);
+      border: 1.5px solid var(--gold-mid);
+      border-radius: 12px;
+      padding: 6px 12px;
+      min-width: 145px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .score-panel .player-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--gold-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .score-panel .sub-label {
+      font-size: 10px;
+      color: #e5e7eb;
+      opacity: 0.85;
+    }
+
+    .score-panel .score-value {
+      font-size: clamp(16px, 2.2vw, 22px);
+      font-weight: 900;
+      color: #fde047;
+      margin-top: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .deck-area {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slot-box {
+      position: relative;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: 8px;
+      border: 1.5px dashed rgba(255, 231, 147, 0.45);
+      background: rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .stock-pile {
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+      border: 2px solid #f8fafc;
+      background:
+        radial-gradient(circle, rgba(255,255,255,0.22) 1.5px, transparent 1.5px),
+        linear-gradient(135deg, #1d4ed8 0%, #172554 100%);
+      background-size: 9px 9px, 100% 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      transition: transform 0.12s;
+    }
+
+    .stock-pile:active {
+      transform: scale(0.94);
+    }
+
+    .stock-count {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      font-weight: 900;
+      font-size: clamp(14px, 2vw, 19px);
+      padding: 2px 8px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+
+    .waste-card-static {
+      position: relative !important;
+      top: 0 !important;
+      left: 0 !important;
+      cursor: default !important;
+    }
+
+    /* المؤقت */
+    .timer-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 145px;
+    }
+
+    .timer-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    .timer-bar-wrap {
+      width: 100%;
+      height: 24px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid var(--gold-mid);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-fill {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background: linear-gradient(90deg, #eab308, #22c55e);
+      transition: width 0.2s linear;
+    }
+
+    .timer-text {
+      position: relative;
+      z-index: 2;
+      font-weight: 900;
+      font-size: 13px;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+    }
+
+    /* خانة البونيس والكومبو */
+    .bonus-section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bonus-slot-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gold-light);
+      text-align: center;
+      line-height: 1.25;
+      pointer-events: none;
+    }
+
+    .combo-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04);
+      border: 2px solid #fffbeb;
+      color: #422006;
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      line-height: 1;
+    }
+
+    .combo-badge span {
+      font-size: 8px;
+      font-weight: 800;
+    }
+
+    /* النقاط الطائرة */
+    .floating-pts {
+      position: fixed;
+      z-index: 999;
+      font-weight: 900;
+      font-size: 20px;
+      pointer-events: none;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.85);
+      animation: floatUp 0.9s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1.15); }
+    }
+
+    /* النوافذ المنبثقة (البداية / الأون لاين / النتائج) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 2, 5, 0.86);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .modal-card {
+      background: linear-gradient(160deg, #3a070e 0%, #1a0306 100%);
+      border: 2px solid var(--gold-mid);
+      border-radius: 18px;
+      padding: 18px 22px;
+      max-width: 480px;
+      width: 100%;
+      max-height: 94dvh;
+      overflow-y: auto;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.7);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 10px;
+      color: var(--gold-light);
+      font-size: 21px;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      padding: 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold-dark);
+      background: rgba(255,255,255,0.06);
+      color: #e5e7eb;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(180deg, var(--gold-mid), #b45309);
+      color: #1c0a00;
+      border-color: var(--gold-light);
+    }
+
+    .rounds-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin: 8px 0 12px;
+    }
+
+    .round-opt {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--gold-mid);
+      background: rgba(0,0,0,0.35);
+      color: var(--gold-light);
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .round-opt.active {
+      background: var(--gold-mid);
+      color: #1f0900;
+    }
+
+    .custom-round-input, .room-input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--gold-mid);
+      background: rgba(0,0,0,0.45);
+      color: #fff;
+      font-size: 14px;
+      text-align: center;
+      margin-top: 6px;
+      outline: none;
+    }
+
+    .online-box {
+      background: rgba(5, 38, 36, 0.65);
+      border: 1px solid #2dd4bf;
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .room-code-display {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 6px 0;
+    }
+
+    .code-tag {
+      background: #021817;
+      border: 1px dashed #5eead4;
+      color: #5eead4;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .primary-start-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      color: #271200;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      margin-top: 8px;
+      box-shadow: 0 5px 15px rgba(234, 179, 8, 0.35);
+    }
+
+    .primary-start-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* ضبط تلقائي للشاشات القصيرة بالعرض (Mobile Landscape) */
+    @media (max-height: 460px) {
+      :root {
+        --card-w: clamp(38px, 5.4vw, 56px);
+        --card-h: clamp(52px, 7.4vw, 76px);
+      }
+      #app {
+        padding: 4px 10px;
+      }
+      .top-bar {
+        transform: scale(0.92);
+        transform-origin: top center;
+      }
+      .score-panel {
+        padding: 4px 9px;
+        min-width: 120px;
+      }
+      .timer-panel {
+        min-width: 120px;
+      }
+      .timer-bar-wrap {
+        height: 20px;
+      }
+      .combo-badge {
+        width: 36px;
+        height: 36px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- الشريط العلوي -->
+    <div class="top-bar">
+      <div class="pill-badge">
+        <span>سوليتير القمم الثلاث</span>
+        <span id="round-indicator" style="color:#fff;">بارتي 1 / 3</span>
+      </div>
+
+      <div id="opponent-bar">
+        <span>الخصم: <strong id="opp-score">0</strong></span>
+        <span>|</span>
+        <span>متبقي: <strong id="opp-cards">28</strong> ورقة</span>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-gold" id="hint-btn" onclick="showHint()">💡 تلميح</button>
+        <button class="btn-gold" id="sound-btn" onclick="toggleSound()">🔊</button>
+        <button class="btn-gold" onclick="openSetupModal()">⚙️ القائمة</button>
+      </div>
+    </div>
+
+    <!-- ملعب القمم الثلاث -->
+    <div class="board-wrapper">
+      <div id="tableau"></div>
+    </div>
+
+    <!-- الشريط السفلي -->
+    <div class="bottom-bar">
+      <!-- لوحة السكور -->
+      <div class="score-panel">
+        <div class="player-title">
+          <span>اللاعب 1</span>
+          <span id="combo-mult-tag" style="color:#4ade80; font-size:11px;">x1</span>
+        </div>
+        <div class="sub-label">النتيجة الإجمالية</div>
+        <div class="score-value" id="total-score">0</div>
+      </div>
+
+      <!-- الحزمة والورقة المفتوحة -->
+      <div class="deck-area">
+        <div class="slot-box" id="stock-slot">
+          <div class="stock-pile" id="stock-pile" onclick="drawFromStock()">
+            <span class="stock-count" id="stock-count">23</span>
+          </div>
+        </div>
+        <div class="slot-box" id="waste-slot"></div>
+      </div>
+
+      <!-- المؤقت -->
+      <div class="timer-panel">
+        <div class="timer-label">الوقت المتبقي</div>
+        <div class="timer-bar-wrap">
+          <div class="timer-fill" id="timer-fill"></div>
+          <span class="timer-text" id="timer-text">01:00</span>
+        </div>
+      </div>
+
+      <!-- ورقة البونيس + عداد الكومبو -->
+      <div class="bonus-section">
+        <div class="slot-box" id="bonus-slot">
+          <div class="bonus-slot-label">بونيس<br>كومبو 3</div>
+        </div>
+        <div class="combo-badge">
+          <div id="combo-count">0</div>
+          <span>كومبو</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة الإعدادات والبداية -->
+  <div class="modal-overlay" id="setup-modal">
+    <div class="modal-card">
+      <h2>سوليتير القمم الثلاث</h2>
+
+      <div class="mode-tabs">
+        <button class="tab-btn active" id="tab-solo" onclick="selectMode('solo')">لعب فردي</button>
+        <button class="tab-btn" id="tab-online" onclick="selectMode('online')">أون لاين (1 ضد 1)</button>
+      </div>
+
+      <!-- إعدادات الأون لاين -->
+      <div class="online-box" id="online-section" style="display:none;">
+        <div style="font-size:12px; color:#99f6e4; margin-bottom:4px;">كود غرفتك (أرسله لصديقك):</div>
+        <div class="room-code-display">
+          <span class="code-tag" id="my-peer-id">جاري التوليد...</span>
+          <button class="btn-gold" onclick="copyRoomCode()">نسخ</button>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <input type="text" id="join-code-input" class="room-input" style="margin-top:0;" placeholder="أدخل كود غرفة الخصم..." />
+          <button class="btn-gold" onclick="joinRoom()" style="white-space:nowrap;">انضمام</button>
+        </div>
+        <div id="online-status" style="font-size:12px; color:#fde047; margin-top:6px;">في انتظار الاتصال بالخصم...</div>
+      </div>
+
+      <!-- اختيار عدد البارتيات -->
+      <div id="rounds-selector">
+        <div style="font-size:13px; color:var(--gold-light); font-weight:700;">اختر عدد البارتيات:</div>
+        <div class="rounds-grid">
+          <button class="round-opt" onclick="setRounds(1, this)">1</button>
+          <button class="round-opt active" onclick="setRounds(3, this)">3</button>
+          <button class="round-opt" onclick="setRounds(5, this)">5</button>
+          <button class="round-opt" onclick="setRounds(7, this)">7</button>
+          <button class="round-opt" onclick="setRounds(10, this)">10</button>
+        </div>
+        <input type="number" id="custom-rounds" class="custom-round-input" min="1" max="50" placeholder="أو اكتب عدد البارتيات يدوياً..." oninput="setCustomRounds(this.value)" />
+      </div>
+
+      <button class="primary-start-btn" id="start-game-btn" onclick="handleStartClick()">Start / ابدأ اللعب</button>
+      <div id="wait-ready-msg" style="display:none; font-size:13px; color:#4ade80; margin-top:8px; font-weight:700;">
+        تم تأكيد استعدادك! في انتظار ضغط اللاعب الخصم على Start...
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة نهاية البارتي أو النهاية الكاملة -->
+  <div class="modal-overlay" id="result-modal" style="display:none;">
+    <div class="modal-card">
+      <h2 id="result-title">نهاية البارتي</h2>
+      <p id="result-desc" style="font-size:15px; line-height:1.6; color:#f3f4f6;"></p>
+      <div id="online-result-compare" style="display:none; background:rgba(0,0,0,0.35); padding:10px; border-radius:10px; margin-bottom:10px;"></div>
+      <button class="primary-start-btn" id="next-round-btn" onclick="proceedNextStep()">البارتي التالي</button>
+    </div>
+  </div>
+
+  <script>
+    const SUITS = [
+      { symbol: '♠', color: 'black' },
+      { symbol: '♣', color: 'black' },
+      { symbol: '♥', color: 'red' },
+      { symbol: '♦', color: 'red' }
+    ];
+    const RANKS = [
+      { val: 1, label: 'A' }, { val: 2, label: '2' }, { val: 3, label: '3' },
+      { val: 4, label: '4' }, { val: 5, label: '5' }, { val: 6, label: '6' },
+      { val: 7, label: '7' }, { val: 8, label: '8' }, { val: 9, label: '9' },
+      { val: 10, label: '10' }, { val: 11, label: 'J' }, { val: 12, label: 'Q' },
+      { val: 13, label: 'K' }
+    ];
+
+    // حالة اللعبة
+    let gameMode = 'solo'; // 'solo' | 'online'
+    let totalRounds = 3;
+    let currentRound = 1;
+    let totalScore = 0;
+    let combo = 0;
+    let soundEnabled = true;
+
+    let tableauCards = [];
+    let stockCards = [];
+    let wasteCard = null;
+    let bonusCard = null;
+    let deckPool = [];
+
+    let timerInterval = null;
+    let roundStartTime = 0;
+    let actualRoundDuration = 60; // ينقص بـ 2 ثوانٍ في كل بارتي
+    let roundActive = false;
+
+    // حالة الأون لاين (PeerJS)
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let myReady = false;
+    let oppReady = false;
+    let currentSeed = Date.now();
+    let oppScore = 0;
+    let oppRemaining = 28;
+    let oppFinishedRound = false;
+    let myFinishedRound = false;
+
+    // مولد أرقام عشوائية ببذرة موحدة لتطابق الأوراق بين اللاعبين
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return function() {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function createShuffledDeck(seed) {
+      const rng = seededRandom(seed);
+      const deck = [];
+      for (const suit of SUITS) {
+        for (const rank of RANKS) {
+          deck.push({ val: rank.val, label: rank.label, symbol: suit.symbol, color: suit.color });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    // أصوات بسيطة عبر Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, type = 'sine', duration = 0.1) {
+      if (!soundEnabled) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+    }
+
+    // إعدادات القائمة
+    function openSetupModal() {
+      stopTimer();
+      roundActive = false;
+      document.getElementById('setup-modal').style.display = 'flex';
+    }
+
+    function selectMode(mode) {
+      gameMode = mode;
+      document.getElementById('tab-solo').classList.toggle('active', mode === 'solo');
+      document.getElementById('tab-online').classList.toggle('active', mode === 'online');
+      document.getElementById('online-section').style.display = mode === 'online' ? 'block' : 'none';
+      document.getElementById('opponent-bar').style.display = mode === 'online' ? 'flex' : 'none';
+
+      if (mode === 'online' && !peer) {
+        initPeer();
+      }
+    }
+
+    function setRounds(n, btn) {
+      totalRounds = n;
+      document.getElementById('custom-rounds').value = '';
+      document.querySelectorAll('.round-opt').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      syncSettingsToOpponent();
+    }
+
+    function setCustomRounds(val) {
+      const n = parseInt(val, 10);
+      if (n && n > 0) {
+        totalRounds = Math.min(50, n);
+        document.querySelectorAll('.round-opt').forEach(b => b.classList.remove('active'));
+        syncSettingsToOpponent();
+      }
+    }
+
+    // إعداد اتصال PeerJS للأون لاين
+    function initPeer() {
+      const shortCode = 'TP-' + Math.floor(1000 + Math.random() * 9000);
+      peer = new Peer(shortCode);
+
+      peer.on('open', id => {
+        document.getElementById('my-peer-id').textContent = id;
+      });
+
+      peer.on('connection', connection => {
+        conn = connection;
+        isHost = true;
+        setupConnectionListeners();
+        document.getElementById('online-status').textContent = '✅ تم اتصال اللاعب الخصم! اضغطا على Start للبدء.';
+        syncSettingsToOpponent();
+      });
+
+      peer.on('error', err => {
+        document.getElementById('online-status').textContent = '⚠️ تعذر الاتصال: تأكد من الكود أو الإنترنت.';
+      });
+    }
+
+    function joinRoom() {
+      const targetId = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!targetId || !peer) return;
+      conn = peer.connect(targetId);
+      isHost = false;
+      setupConnectionListeners();
+      document.getElementById('online-status').textContent = 'جاري الاتصال بالغرفة...';
+    }
+
+    function setupConnectionListeners() {
+      conn.on('open', () => {
+        document.getElementById('online-status').textContent = '✅ متصل بالخصم! اضغط على Start للاستعداد.';
+      });
+
+      conn.on('data', data => {
+        if (data.type === 'settings') {
+          totalRounds = data.totalRounds;
+          currentSeed = data.seed;
+          document.getElementById('custom-rounds').value = totalRounds;
+        } else if (data.type === 'ready') {
+          oppReady = true;
+          document.getElementById('online-status').textContent = '🟢 اللاعب الخصم ضغط على Start وجاهز!';
+          checkBothReadyToStart();
+        } else if (data.type === 'start_now') {
+          currentSeed = data.seed;
+          totalRounds = data.totalRounds;
+          startSeriesNow();
+        } else if (data.type === 'progress') {
+          oppScore = data.score;
+          oppRemaining = data.remaining;
+          document.getElementById('opp-score').textContent = oppScore.toLocaleString();
+          document.getElementById('opp-cards').textContent = oppRemaining;
+        } else if (data.type === 'round_done') {
+          oppScore = data.score;
+          oppFinishedRound = true;
+          document.getElementById('opp-score').textContent = oppScore.toLocaleString();
+          if (myFinishedRound) {
+            showRoundEndModal();
+          }
+        }
+      });
+    }
+
+    function copyRoomCode() {
+      const code = document.getElementById('my-peer-id').textContent;
+      navigator.clipboard.writeText(code);
+      document.getElementById('online-status').textContent = 'تم نسخ الكود: ' + code;
+    }
+
+    function syncSettingsToOpponent() {
+      if (gameMode === 'online' && conn && conn.open) {
+        conn.send({ type: 'settings', totalRounds, seed: currentSeed });
+      }
+    }
+
+    function handleStartClick() {
+      if (gameMode === 'solo') {
+        currentSeed = Date.now();
+        startSeriesNow();
+        return;
+      }
+
+      if (!conn || !conn.open) {
+        alert('يرجى الاتصال باللاعب الخصم أولاً عبر كود الغرفة.');
+        return;
+      }
+
+      myReady = true;
+      document.getElementById('start-game-btn').disabled = true;
+      document.getElementById('wait-ready-msg').style.display = 'block';
+      conn.send({ type: 'ready' });
+      checkBothReadyToStart();
+    }
+
+    function checkBothReadyToStart() {
+      if (myReady && oppReady) {
+        if (isHost) {
+          currentSeed = Date.now();
+          conn.send({ type: 'start_now', seed: currentSeed, totalRounds });
+          startSeriesNow();
+        }
+      }
+    }
+
+    function startSeriesNow() {
+      myReady = false;
+      oppReady = false;
+      document.getElementById('start-game-btn').disabled = false;
+      document.getElementById('wait-ready-msg').style.display = 'none';
+      document.getElementById('setup-modal').style.display = 'none';
+
+      currentRound = 1;
+      totalScore = 0;
+      oppScore = 0;
+      updateScoreUI();
+      startRound();
+    }
+
+    // بناء تخطيط القمم الثلاث (28 ورقة)
+    // الصف 0: 3 قمم | الصف 1: 6 أوراق | الصف 2: 9 أوراق | الصف 3: 10 أوراق
+    const LAYOUT_SPEC = [
+      // الصف 0 (القمم)
+      { row: 0, col: 1.5, peak: 0 },
+      { row: 0, col: 4.5, peak: 1 },
+      { row: 0, col: 7.5, peak: 2 },
+      // الصف 1
+      { row: 1, col: 1.0 }, { row: 1, col: 2.0 },
+      { row: 1, col: 4.0 }, { row: 1, col: 5.0 },
+      { row: 1, col: 7.0 }, { row: 1, col: 8.0 },
+      // الصف 2
+      { row: 2, col: 0.5 }, { row: 2, col: 1.5 }, { row: 2, col: 2.5 },
+      { row: 2, col: 3.5 }, { row: 2, col: 4.5 }, { row: 2, col: 5.5 },
+      { row: 2, col: 6.5 }, { row: 2, col: 7.5 }, { row: 2, col: 8.5 },
+      // الصف 3 (القاعدة - 10 أوراق)
+      { row: 3, col: 0 }, { row: 3, col: 1 }, { row: 3, col: 2 }, { row: 3, col: 3 }, { row: 3, col: 4 },
+      { row: 3, col: 5 }, { row: 3, col: 6 }, { row: 3, col: 7 }, { row: 3, col: 8 }, { row: 3, col: 9 }
+    ];
+
+    function startRound() {
+      stopTimer();
+      combo = 0;
+      bonusCard = null;
+      myFinishedRound = false;
+      oppFinishedRound = false;
+      roundActive = true;
+
+      document.getElementById('round-indicator').textContent = `بارتي ${currentRound} / ${totalRounds}`;
+      document.getElementById('result-modal').style.display = 'none';
+
+      const deck = createShuffledDeck(currentSeed + currentRound * 97);
+      tableauCards = [];
+
+      for (let i = 0; i < 28; i++) {
+        const spec = LAYOUT_SPEC[i];
+        const cardData = deck.pop();
+        tableauCards.push({
+          id: i,
+          ...cardData,
+          row: spec.row,
+          col: spec.col,
+          peak: spec.peak !== undefined ? spec.peak : null,
+          removed: false,
+          faceUp: spec.row === 3
+        });
+      }
+
+      // الورقة المفتوحة في الأسفل
+      wasteCard = deck.pop();
+
+      // الحزمة: تبدأ بـ 23 ورقة وتنقص ورقة مع كل بارتي (بحد أدنى 10 أوراق)
+      const stockLimit = Math.max(10, 23 - (currentRound - 1));
+      stockCards = deck.slice(0, stockLimit);
+      deckPool = deck.slice(stockLimit); // احتياط لتوليد ورقة البونيس المستقلة
+
+      // الوقت الفعلي ينقص بـ 2 ثوانٍ في كل بارتي بينما العداد يبدأ من 01:00
+      actualRoundDuration = Math.max(20, 60 - (currentRound - 1) * 2);
+
+      renderAll();
+      startRoundTimer();
+      sendProgress();
+    }
+
+    function isCardBlocked(card) {
+      if (card.removed || card.row === 3) return false;
+      const nextRow = card.row + 1;
+      return tableauCards.some(other =>
+        !other.removed &&
+        other.row === nextRow &&
+        Math.abs(other.col - card.col) < 0.75
+      );
+    }
+
+    function updateFaceUpStates() {
+      tableauCards.forEach(c => {
+        if (!c.removed && !isCardBlocked(c)) {
+          c.faceUp = true;
+        }
+      });
+    }
+
+    function isRankMatch(valA, valB) {
+      const diff = Math.abs(valA - valB);
+      return diff === 1 || diff === 12; // A و K يتطابقان
+    }
+
+    function canPlayCard(card) {
+      if (!card || card.removed || !card.faceUp) return false;
+      if (isRankMatch(card.val, wasteCard.val)) return true;
+      if (bonusCard && isRankMatch(card.val, bonusCard.val)) return true;
+      return false;
+    }
+
+    function onTableauCardClick(id, event) {
+      if (!roundActive) return;
+      const card = tableauCards.find(c => c.id === id);
+      if (!card || card.removed || !card.faceUp) return;
+
+      const matchWaste = isRankMatch(card.val, wasteCard.val);
+      const matchBonus = bonusCard && isRankMatch(card.val, bonusCard.val);
+
+      if (matchWaste || matchBonus) {
+        // إزالة الورقة من الهرم
+        card.removed = true;
+        combo++;
+
+        // كل ورقة بـ 1000 نقطة مضروبة في الكومبو
+        const gained = 1000 * combo;
+        totalScore += gained;
+
+        // وضع الورقة مكان الورقة المطابقة
+        if (matchWaste) {
+          wasteCard = { val: card.val, label: card.label, symbol: card.symbol, color: card.color };
+        } else {
+          bonusCard = { val: card.val, label: card.label, symbol: card.symbol, color: card.color };
+        }
+
+        // فتح ورقة البونيس المستقلة عند الوصول لكومبو 3
+        if (combo === 3 && !bonusCard) {
+          bonusCard = deckPool.length > 0
+            ? deckPool.pop()
+            : createShuffledDeck(Date.now())[0];
+        }
+
+        playTone(440 + combo * 55, 'triangle', 0.12);
+        spawnFloatingPoints(`+${gained.toLocaleString()}`, '#4ade80', event.clientX, event.clientY);
+
+        updateFaceUpStates();
+        updateScoreUI();
+        renderAll();
+        sendProgress();
+
+        // التحقق من مسح جميع القمم
+        if (tableauCards.every(c => c.removed)) {
+          const timeBonus = getRemainingDisplayedSeconds() * 200;
+          totalScore += timeBonus;
+          updateScoreUI();
+          finishCurrentRound(true);
+        }
+      } else {
+        // خصم 1000 نقطة عند اختيار ورقة خاطئة
+        totalScore = Math.max(0, totalScore - 1000);
+        combo = 0;
+        playTone(160, 'sawtooth', 0.18);
+        spawnFloatingPoints('-1,000', '#f87171', event.clientX, event.clientY);
+
+        const el = document.getElementById(`card-${id}`);
+        if (el) {
+          el.classList.remove('shake');
+          void el.offsetWidth;
+          el.classList.add('shake');
+        }
+        updateScoreUI();
+        sendProgress();
+      }
+    }
+
+    function drawFromStock() {
+      if (!roundActive) return;
+      if (stockCards.length === 0) {
+        checkIfDeadlocked();
+        return;
+      }
+
+      // السحب من الحزمة يصفر الكومبو ويمسح ورقة البونيس المستقلة
+      combo = 0;
+      bonusCard = null;
+      wasteCard = stockCards.pop();
+
+      playTone(300, 'sine', 0.08);
+      updateScoreUI();
+      renderAll();
+      checkIfDeadlocked();
+    }
+
+    function checkIfDeadlocked() {
+      if (stockCards.length > 0) return;
+      const anyMove = tableauCards.some(c => canPlayCard(c));
+      if (!anyMove) {
+        setTimeout(() => finishCurrentRound(false), 550);
+      }
+    }
+
+    function showHint() {
+      if (!roundActive) return;
+      const target = tableauCards.find(c => canPlayCard(c));
+      if (target) {
+        const el = document.getElementById(`card-${target.id}`);
+        if (el) {
+          el.classList.add('hint-glow');
+          setTimeout(() => el.classList.remove('hint-glow'), 1100);
+        }
+      } else if (stockCards.length > 0) {
+        const stockEl = document.getElementById('stock-pile');
+        stockEl.style.boxShadow = '0 0 0 3px #fde047, 0 0 18px #facc15';
+        setTimeout(() => stockEl.style.boxShadow = '', 1100);
+      }
+    }
+
+    // المؤقت: يبدأ دائماً من 01:00 وينتهي خلال actualRoundDuration
+    function startRoundTimer() {
+      roundStartTime = performance.now();
+      updateTimerDisplay(60);
+
+      timerInterval = setInterval(() => {
+        if (!roundActive) return;
+        const elapsedReal = (performance.now() - roundStartTime) / 1000;
+        const ratio = Math.max(0, 1 - elapsedReal / actualRoundDuration);
+        const displayedSec = Math.ceil(ratio * 60);
+
+        updateTimerDisplay(displayedSec, ratio);
+
+        if (elapsedReal >= actualRoundDuration) {
+          finishCurrentRound(false);
+        }
+      }, 100);
+    }
+
+    function getRemainingDisplayedSeconds() {
+      const elapsedReal = (performance.now() - roundStartTime) / 1000;
+      const ratio = Math.max(0, 1 - elapsedReal / actualRoundDuration);
+      return Math.ceil(ratio * 60);
+    }
+
+    function updateTimerDisplay(sec, ratio = 1) {
+      const mins = String(Math.floor(sec / 60)).padStart(2, '0');
+      const secs = String(sec % 60).padStart(2, '0');
+      document.getElementById('timer-text').textContent = `${mins}:${secs}`;
+      const fill = document.getElementById('timer-fill');
+      fill.style.width = `${ratio * 100}%`;
+      fill.style.background = ratio < 0.25
+        ? 'linear-gradient(90deg, #dc2626, #f97316)'
+        : 'linear-gradient(90deg, #eab308, #22c55e)';
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function finishCurrentRound(cleared) {
+      if (!roundActive) return;
+      roundActive = false;
+      stopTimer();
+      myFinishedRound = true;
+
+      if (gameMode === 'online' && conn && conn.open) {
+        conn.send({ type: 'round_done', score: totalScore });
+        if (!oppFinishedRound) {
+          document.getElementById('result-title').textContent = cleared ? 'أنهيت القمم!' : 'انتهى دورك';
+          document.getElementById('result-desc').textContent = 'في انتظار إنهاء اللاعب الخصم للبارتي الحالي...';
+          document.getElementById('next-round-btn').style.display = 'none';
+          document.getElementById('result-modal').style.display = 'flex';
+          return;
+        }
+      }
+
+      showRoundEndModal();
+    }
+
+    function showRoundEndModal() {
+      const isLastRound = currentRound >= totalRounds;
+      const modal = document.getElementById('result-modal');
+      const title = document.getElementById('result-title');
+      const desc = document.getElementById('result-desc');
+      const compareBox = document.getElementById('online-result-compare');
+      const btn = document.getElementById('next-round-btn');
+
+      btn.style.display = 'block';
+
+      if (isLastRound) {
+        title.textContent = '🏆 النتيجة النهائية للسلسلة';
+        desc.innerHTML = `مجموع نقاطك النهائي بعد <strong>${totalRounds}</strong> بارتيات:<br><span style="font-size:26px; color:#fde047; font-weight:900;">${totalScore.toLocaleString()}</span>`;
+        btn.textContent = 'لعب سلسلة جديدة';
+
+        if (gameMode === 'online') {
+          compareBox.style.display = 'block';
+          const verdict = totalScore > oppScore ? '🎉 مبروك! أنت الفائز!' : (totalScore < oppScore ? 'حظ أوفر! فاز الخصم.' : '🤝 تعادل مثير!');
+          compareBox.innerHTML = `<strong>${verdict}</strong><br>نقاطك: ${totalScore.toLocaleString()} | نقاط الخصم: ${oppScore.toLocaleString()}`;
+        } else {
+          compareBox.style.display = 'none';
+        }
+      } else {
+        title.textContent = `نهاية البارتي ${currentRound} من ${totalRounds}`;
+        desc.innerHTML = `رصيدك التراكمي الحالي: <strong style="color:#fde047;">${totalScore.toLocaleString()}</strong> نقطة`;
+        btn.textContent = `ابدأ البارتي ${currentRound + 1}`;
+        compareBox.style.display = gameMode === 'online' ? 'block' : 'none';
+        if (gameMode === 'online') {
+          compareBox.innerHTML = `نقاطك: ${totalScore.toLocaleString()} | نقاط الخصم: ${oppScore.toLocaleString()}`;
+        }
+      }
+
+      modal.style.display = 'flex';
+    }
+
+    function proceedNextStep() {
+      if (currentRound >= totalRounds) {
+        document.getElementById('result-modal').style.display = 'none';
+        openSetupModal();
+      } else {
+        currentRound++;
+        startRound();
+      }
+    }
+
+    function sendProgress() {
+      if (gameMode === 'online' && conn && conn.open) {
+        const remaining = tableauCards.filter(c => !c.removed).length;
+        conn.send({ type: 'progress', score: totalScore, remaining });
+      }
+    }
+
+    function updateScoreUI() {
+      document.getElementById('total-score').textContent = totalScore.toLocaleString();
+      document.getElementById('combo-count').textContent = combo;
+      document.getElementById('combo-mult-tag').textContent = `x${Math.max(1, combo + 1)}`;
+    }
+
+    function spawnFloatingPoints(text, color, x, y) {
+      const el = document.createElement('div');
+      el.className = 'floating-pts';
+      el.textContent = text;
+      el.style.color = color;
+      el.style.left = `${x || window.innerWidth / 2}px`;
+      el.style.top = `${y || window.innerHeight / 2}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    function buildCardHTML(card) {
+      return `
+        <div class="card-corner">
+          <span>${card.label}</span>
+          <span>${card.symbol}</span>
+        </div>
+        <div class="card-center">${card.symbol}</div>
+        <div class="card-corner bottom">
+          <span>${card.label}</span>
+          <span>${card.symbol}</span>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const tableauEl = document.getElementById('tableau');
+      tableauEl.innerHTML = '';
+
+      const cardW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 60;
+      const cardH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-h')) || 84;
+      const stepX = cardW * 1.05;
+      const stepY = cardH * 0.48;
+
+      // رسم الهدايا فوق القمم الثلاث
+      [0, 1, 2].forEach(peakIdx => {
+        const peakCard = tableauCards.find(c => c.peak === peakIdx);
+        const gift = document.createElement('div');
+        gift.className = 'peak-gift' + (peakCard && peakCard.removed ? ' claimed' : '');
+        gift.textContent = '🎁';
+        const colPos = peakIdx === 0 ? 1.5 : (peakIdx === 1 ? 4.5 : 7.5);
+        gift.style.left = `${colPos * stepX + cardW / 2}px`;
+        gift.style.top = `0px`;
+        tableauEl.appendChild(gift);
+      });
+
+      // رسم أوراق الأهرامات
+      tableauCards.forEach(card => {
+        if (card.removed) return;
+        const el = document.createElement('div');
+        el.id = `card-${card.id}`;
+        el.className = `card ${card.faceUp ? card.color : 'face-down'} ${canPlayCard(card) ? 'playable' : ''}`;
+        el.style.left = `${card.col * stepX}px`;
+        el.style.top = `${card.row * stepY}px`;
+        el.style.zIndex = card.row + 1;
+
+        if (card.faceUp) {
+          el.innerHTML = buildCardHTML(card);
+          el.onclick = (e) => onTableauCardClick(card.id, e);
+        }
+        tableauEl.appendChild(el);
+      });
+
+      // تحديث الحزمة
+      const stockPile = document.getElementById('stock-pile');
+      const stockCount = document.getElementById('stock-count');
+      if (stockCards.length > 0) {
+        stockPile.style.display = 'flex';
+        stockCount.textContent = stockCards.length;
+      } else {
+        stockPile.style.display = 'none';
+      }
+
+      // تحديث الورقة المفتوحة
+      const wasteSlot = document.getElementById('waste-slot');
+      wasteSlot.innerHTML = '';
+      if (wasteCard) {
+        const wEl = document.createElement('div');
+        wEl.className = `card ${wasteCard.color} waste-card-static`;
+        wEl.innerHTML = buildCardHTML(wasteCard);
+        wasteSlot.appendChild(wEl);
+      }
+
+      // تحديث خانة البونيس المستقلة
+      const bonusSlot = document.getElementById('bonus-slot');
+      bonusSlot.innerHTML = '';
+      if (bonusCard) {
+        const bEl = document.createElement('div');
+        bEl.className = `card ${bonusCard.color} waste-card-static`;
+        bEl.style.boxShadow = '0 0 12px #fde047';
+        bEl.innerHTML = buildCardHTML(bonusCard);
+        bonusSlot.appendChild(bEl);
+      } else {
+        bonusSlot.innerHTML = '<div class="bonus-slot-label">بونيس<br>كومبو 3</div>';
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (tableauCards.length > 0) renderAll();
+    });
+  </script>
+</body>
+</html>
