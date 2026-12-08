@@ -1000,17 +1000,29 @@
     }
 
     @media (max-height: 500px) and (orientation: landscape) {
+      .casino-felt {
+        justify-content: flex-start;
+      }
+
       .top-bar {
-        padding: 3px 10px 0;
+        padding: 2px 10px 0;
+        flex-shrink: 0;
+      }
+
+      .board-area {
+        flex: 0 0 auto;
+        height: calc(100dvh - 134px);
+        min-height: 150px;
       }
 
       .hud-footer {
         grid-template-columns: 1.15fr 0.95fr 1.1fr 1.3fr;
         grid-template-rows: 1fr;
         gap: 6px;
-        margin-top: -12px;
-        padding: 0 10px 12px;
-        align-items: center;
+        margin-top: -18px;
+        padding: 0 10px 26px;
+        align-items: flex-end;
+        flex-shrink: 0;
       }
 
       .player-card {
@@ -1051,12 +1063,12 @@
 
       /* الحفاظ على الحزمة والورقة المفتوحة وورقة البونيس بحجم كبير وواضح */
       .pile-card-size {
-        width: 74px;
-        height: 104px;
+        width: 72px;
+        height: 98px;
       }
 
       .stock-count-badge {
-        font-size: 24px;
+        font-size: 23px;
         padding: 2px 8px;
       }
 
@@ -1067,7 +1079,7 @@
       .timer-section {
         grid-column: auto;
         grid-row: auto;
-        padding-bottom: 6px;
+        padding-bottom: 12px;
       }
 
       .timer-label {
@@ -1089,6 +1101,7 @@
         grid-row: auto;
         gap: 6px;
         align-items: flex-end;
+        padding-bottom: 6px;
       }
 
       .gold-coin, .gold-restart-btn {
@@ -1915,7 +1928,7 @@
         stageEl.innerHTML = "";
         var stageW = stageEl.clientWidth || window.innerWidth;
         var stageH = stageEl.clientHeight || Math.max(150, window.innerHeight - 150);
-        var isShortLandscape = stageH < 260;
+        var isShortLandscape = window.innerHeight <= 500 && window.innerWidth > window.innerHeight;
 
         var horizontalPadding = stageW < 640 ? 6 : 20;
         var availableW = stageW - horizontalPadding * 2;
@@ -1925,13 +1938,13 @@
         cardW = Math.max(28, Math.min(cardW, 92));
         var cardH = Math.round(cardW * 1.38);
 
-        // زيادة التداخل العمودي قليلاً في الوضع العرضي القصير حتى تتسع القمم الثلاث بالكامل دون قص الأسفل
-        var overlapRatio = isShortLandscape ? 0.31 : 0.39;
+        // زيادة التداخل العمودي في الوضع العرضي القصير لترك مساحة كافية للشريط السفلي
+        var overlapRatio = isShortLandscape ? 0.27 : 0.39;
         var verticalOverlap = Math.round(cardH * overlapRatio);
         var totalNeededH = cardH + verticalOverlap * 3;
 
-        if (totalNeededH > stageH - 4) {
-          var scaleFactor = (stageH - 4) / totalNeededH;
+        if (totalNeededH > stageH - 2) {
+          var scaleFactor = (stageH - 2) / totalNeededH;
           cardW = Math.max(24, Math.floor(cardW * scaleFactor));
           cardH = Math.round(cardW * 1.38);
           verticalOverlap = Math.round(cardH * overlapRatio);
@@ -1942,7 +1955,6 @@
         var totalGridW = cardW + stepX * 18;
         var startX = (stageW - totalGridW) / 2;
         var totalPyramidH = cardH + stepY * 3;
-        // رفع القمم للأعلى قليلاً لإبعادها عن الحزمة والورقة المفتوحة في الأسفل
         var startY = isShortLandscape ? 0 : Math.max(2, (stageH - totalPyramidH) * 0.25);
 
         // Render 28 Cards
