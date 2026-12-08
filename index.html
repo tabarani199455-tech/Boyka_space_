@@ -434,16 +434,16 @@
     }
 
     .pile-card-size {
-      width: 68px;
-      height: 96px;
+      width: 78px;
+      height: 110px;
     }
 
     .stock-count-badge {
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 900;
       color: #0f172a;
       background: rgba(255, 255, 255, 0.96);
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 7px;
       box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
       border: 1.5px solid #cbd5e1;
@@ -979,55 +979,16 @@
       }
 
       .pile-card-size {
-        width: 56px;
-        height: 80px;
+        width: 70px;
+        height: 98px;
       }
 
       .stock-count-badge {
-        font-size: 20px;
-        padding: 1px 6px;
+        font-size: 23px;
+        padding: 2px 8px;
       }
 
-      .timer-section {
-        grid-column: 2 / 3;
-        grid-row: 1 / 2;
-      }
-
-      .gold-pill-frame {
-        padding: 5px 10px;
-        max-width: 165px;
-      }
-
-      .timer-digits {
-        font-size: 16px;
-      }
-
-      .right-hud {
-        grid-column: 2 / 3;
-        grid-row: 2 / 3;
-        gap: 6px;
-        align-items: center;
-      }
-
-      .gold-coin, .gold-restart-btn {
-        width: 35px;
-        height: 35px;
-      }
-
-      .progress-pill {
-        font-size: 11px;
-        padding: 4px 8px;
-      }
-    }
-
-    /* Responsive Adjustments for Landscape Mobile Screens (Short Height) */
-    @media (max-height: 520px) {
-      .top-bar {
-        padding: 4px 10px 0;
-      }
-
-      .title-pill, .pill-btn, .online-opponent-pill {
-        padding: 3px 10px;
+      .bonus-slot-hint {
         font-size: 11px;
       }
 
@@ -1077,21 +1038,21 @@
       .piles-group {
         grid-column: auto;
         grid-row: auto;
-        gap: 8px;
+        gap: 10px;
       }
 
       .pile-card-size {
-        width: 44px;
-        height: 62px;
+        width: 58px;
+        height: 82px;
       }
 
       .stock-count-badge {
-        font-size: 16px;
-        padding: 1px 5px;
+        font-size: 20px;
+        padding: 2px 7px;
       }
 
       .bonus-slot-hint {
-        font-size: 8px;
+        font-size: 10px;
       }
 
       .timer-section {
@@ -1155,7 +1116,7 @@
       <div class="title-pill">سوليتير القمم الثلاث</div>
       <div id="opponent-hud" class="online-opponent-pill hidden">
         <span id="opponent-dot" class="online-status-dot"></span>
-        <span>الخصم: <strong id="opponent-score" style="color:#fde047;">0</strong></span>
+        <span><strong id="opponent-name-hud">الخصم</strong>: <strong id="opponent-score" style="color:#fde047;">0</strong></span>
         <span>(<span id="opponent-cards">28</span> ورقة)</span>
       </div>
       <div class="top-actions">
@@ -1188,7 +1149,7 @@
       <div class="player-card">
         <div class="player-avatar">👑</div>
         <div class="player-info">
-          <div class="player-name">اللاعب 1</div>
+          <div id="hud-player-name" class="player-name">اللاعب 1</div>
           <div class="player-score-label">النتيجة الإجمالية</div>
           <div id="hud-score" class="player-score-val">0</div>
           <div class="player-substats">
@@ -1293,6 +1254,9 @@
         </div>
 
         <div id="online-setup-box" class="online-panel hidden">
+          <div style="margin-bottom:8px;">
+            <input id="player-name-input" class="join-input" type="text" maxlength="16" placeholder="أدخل اسمك هنا (مثلاً: بويكا)" style="width:100%;text-align:center;direction:rtl;" />
+          </div>
           <div style="font-size:12px;color:#e0f2fe;font-weight:700;">كود غرفتك (أرسله لصديقك):</div>
           <div class="room-code-box">
             <span id="my-room-code" class="room-code-display">----</span>
@@ -1303,7 +1267,10 @@
             <input id="join-room-input" class="join-input" type="text" maxlength="8" placeholder="كود الغرفة" />
             <button type="button" id="btn-join-room" class="join-btn">انضمام</button>
           </div>
-          <div id="online-status-text" class="online-msg">في انتظار الاتصال...</div>
+          <div id="connected-opponent-badge" class="hidden" style="margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(34,197,94,0.18);border:1px solid #4ade80;color:#86efac;font-size:13px;font-weight:800;">
+            الخصم في الغرفة: <span id="lobby-opponent-name">الخصم</span>
+          </div>
+          <div id="online-status-text" class="online-msg">في انتظار دخول الخصم للغرفة...</div>
         </div>
 
         <div class="rounds-grid" id="rounds-presets">
@@ -1494,7 +1461,10 @@
         isGameOver: false,
         hintCardId: null,
         isOnline: false,
+        isConnected: false,
         isHost: true,
+        playerName: safeGetStorage("tripeaks_player_name", "اللاعب 1"),
+        opponentName: "الخصم",
         localReady: false,
         opponentReady: false,
         opponentScore: 0,
@@ -1511,8 +1481,8 @@
       var stockCountEl = document.getElementById("stock-count");
       var wastePileEl = document.getElementById("waste-pile");
       var bonusWastePileEl = document.getElementById("bonus-waste-pile");
-
       var hudScoreEl = document.getElementById("hud-score");
+      var hudPlayerNameEl = document.getElementById("hud-player-name");
       var hudLevelEl = document.getElementById("hud-level");
       var hudHighscoreEl = document.getElementById("hud-highscore");
       var hudTimerEl = document.getElementById("hud-timer");
@@ -1538,15 +1508,32 @@
       var tabSoloBtn = document.getElementById("tab-solo");
       var tabOnlineBtn = document.getElementById("tab-online");
       var onlineSetupBox = document.getElementById("online-setup-box");
+      var playerNameInput = document.getElementById("player-name-input");
       var myRoomCodeEl = document.getElementById("my-room-code");
       var btnCopyCode = document.getElementById("btn-copy-code");
       var joinRoomInput = document.getElementById("join-room-input");
       var btnJoinRoom = document.getElementById("btn-join-room");
+      var connectedOpponentBadge = document.getElementById("connected-opponent-badge");
+      var lobbyOpponentNameEl = document.getElementById("lobby-opponent-name");
       var onlineStatusText = document.getElementById("online-status-text");
       var opponentHudEl = document.getElementById("opponent-hud");
+      var opponentNameHudEl = document.getElementById("opponent-name-hud");
       var opponentScoreEl = document.getElementById("opponent-score");
       var opponentCardsEl = document.getElementById("opponent-cards");
       var btnStartMatch = document.getElementById("btn-start-match");
+
+      if (playerNameInput) {
+        playerNameInput.value = state.playerName === "اللاعب 1" ? "" : state.playerName;
+      }
+
+      function getCleanPlayerName() {
+        var raw = playerNameInput ? playerNameInput.value.trim() : "";
+        var finalName = raw || "اللاعب 1";
+        state.playerName = finalName;
+        safeSetStorage("tripeaks_player_name", finalName);
+        if (hudPlayerNameEl) hudPlayerNameEl.textContent = finalName;
+        return finalName;
+      }
 
       // Online Multiplayer (WebRTC via PeerJS)
       var net = {
@@ -1570,32 +1557,76 @@
           onlineStatusText.textContent = "جاري تجهيز الغرفة...";
 
           try {
-            this.peer = new window.Peer("TP3-" + code);
+            this.peer = new window.Peer("TP3-" + code, {
+              debug: 0,
+              config: {
+                iceServers: [
+                  { urls: "stun:stun.l.google.com:19302" },
+                  { urls: "stun:stun1.l.google.com:19302" },
+                  { urls: "stun:stun2.l.google.com:19302" },
+                  { urls: "stun:global.stun.twilio.com:3478" }
+                ]
+              }
+            });
             var self = this;
             this.peer.on("open", function () {
-              onlineStatusText.textContent = "الغرفة جاهزة! شارك الكود مع صديقك أو انضم لغرفته.";
+              onlineStatusText.style.color = "#bae6fd";
+              onlineStatusText.textContent = "الغرفة جاهزة! شارك الكود (" + code + ") مع صديقك أو أدخل كوده وانتظر دخوله.";
             });
             this.peer.on("connection", function (connection) {
-              if (self.conn) {
+              if (self.conn && self.conn.open) {
                 connection.close();
                 return;
               }
               state.isHost = true;
               self.bindConnection(connection);
             });
-            this.peer.on("error", function () {
-              onlineStatusText.textContent = "تعذر الاتصال، تأكد من الكود أو الإنترنت.";
+            this.peer.on("disconnected", function () {
+              if (self.peer && !self.peer.destroyed) {
+                self.peer.reconnect();
+              }
+            });
+            this.peer.on("error", function (err) {
+              onlineStatusText.style.color = "#fca5a5";
+              if (err && err.type === "peer-unavailable") {
+                onlineStatusText.textContent = "لم يتم العثور على غرفة بهذا الكود! تأكد أن صديقك فاتح صفحة الأون لاين وأن الكود من 5 حروف.";
+              } else if (err && err.type === "network") {
+                onlineStatusText.textContent = "مشكلة في شبكة الإنترنت، جاري إعادة المحاولة...";
+              } else {
+                onlineStatusText.textContent = "تعذر الاتصال (" + (err && err.type ? err.type : "خطأ") + ")، تأكد من الكود والإنترنت.";
+              }
             });
           } catch (e) {
+            onlineStatusText.style.color = "#fca5a5";
             onlineStatusText.textContent = "تعذر تهيئة الاتصال.";
           }
         },
         join: function (targetCode) {
-          var clean = String(targetCode || "").trim().toUpperCase();
-          if (!clean || !this.peer) return;
-          onlineStatusText.textContent = "جاري الاتصال بالغرفة " + clean + "...";
+          var clean = String(targetCode || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+          if (!clean) {
+            onlineStatusText.style.color = "#fde047";
+            onlineStatusText.textContent = "أدخل كود غرفة صديقك (5 أحرف) أولاً.";
+            return;
+          }
+          if (clean === this.roomCode) {
+            onlineStatusText.style.color = "#fca5a5";
+            onlineStatusText.textContent = "لا يمكنك إدخال كود غرفتك! أدخل كود صديقك.";
+            return;
+          }
+          if (!this.peer || !this.peer.id) {
+            onlineStatusText.style.color = "#fde047";
+            onlineStatusText.textContent = "جاري تجهيز الاتصال، انتظر ثانية ثم اضغط انضمام...";
+            this.init();
+            return;
+          }
+          if (this.conn) {
+            try { this.conn.close(); } catch (e) {}
+            this.conn = null;
+          }
+          onlineStatusText.style.color = "#fde047";
+          onlineStatusText.textContent = "جاري الدخول لغرفة " + clean + "...";
           state.isHost = false;
-          var connection = this.peer.connect("TP3-" + clean);
+          var connection = this.peer.connect("TP3-" + clean, { reliable: true });
           this.bindConnection(connection);
         },
         bindConnection: function (connection) {
@@ -1603,23 +1634,33 @@
           this.conn = connection;
           connection.on("open", function () {
             state.isOnline = true;
+            state.isConnected = true;
             state.localReady = false;
             state.opponentReady = false;
             btnStartMatch.disabled = false;
             btnStartMatch.textContent = "Start / ابدأ اللعب";
+            connectedOpponentBadge.classList.remove("hidden");
             onlineStatusText.style.color = "#4ade80";
-            onlineStatusText.textContent = "تم الاتصال بصديقك! اضغط على Start عندما تكون مستعداً.";
+            onlineStatusText.textContent = "تم دخول الغرفة بنجاح! اضغط على Start عندما تكون مستعداً.";
+            self.send({
+              type: "HELLO_INFO",
+              name: getCleanPlayerName()
+            });
           });
           connection.on("data", function (msg) {
             self.handleMessage(msg);
           });
           connection.on("close", function () {
+            state.isConnected = false;
             state.localReady = false;
             state.opponentReady = false;
+            connectedOpponentBadge.classList.add("hidden");
             onlineStatusText.style.color = "#fca5a5";
-            onlineStatusText.textContent = "انقطع اتصال الخصم.";
-            btnStartMatch.disabled = false;
-            btnStartMatch.textContent = "ابدأ اللعب";
+            onlineStatusText.textContent = "غادر الخصم الغرفة. في انتظار دخول الخصم...";
+            if (tabOnlineBtn.classList.contains("active")) {
+              btnStartMatch.disabled = true;
+              btnStartMatch.textContent = "بانتظار دخول الخصم للغرفة...";
+            }
           });
         },
         send: function (payload) {
@@ -1631,8 +1672,18 @@
         },
         handleMessage: function (msg) {
           if (!msg || !msg.type) return;
-          if (msg.type === "PLAYER_READY") {
+          if (msg.type === "HELLO_INFO") {
+            state.opponentName = (msg.name && String(msg.name).trim()) ? String(msg.name).trim() : "الخصم";
+            lobbyOpponentNameEl.textContent = state.opponentName;
+            opponentNameHudEl.textContent = state.opponentName;
+            connectedOpponentBadge.classList.remove("hidden");
+          } else if (msg.type === "PLAYER_READY") {
             state.opponentReady = true;
+            if (msg.name && String(msg.name).trim()) {
+              state.opponentName = String(msg.name).trim();
+              lobbyOpponentNameEl.textContent = state.opponentName;
+              opponentNameHudEl.textContent = state.opponentName;
+            }
             if (typeof msg.totalRounds === "number" && msg.totalRounds >= 1) {
               state.totalRounds = msg.totalRounds;
               customRoundsInput.value = String(msg.totalRounds);
@@ -1644,7 +1695,8 @@
                 net.send({
                   type: "START_MATCH",
                   totalRounds: state.totalRounds,
-                  seed: matchSeed
+                  seed: matchSeed,
+                  hostName: getCleanPlayerName()
                 });
                 state.localReady = false;
                 state.opponentReady = false;
@@ -1654,11 +1706,11 @@
                 initRound(true);
               } else {
                 onlineStatusText.style.color = "#4ade80";
-                onlineStatusText.textContent = "الخصم جاهز! جاري بدء المباراة...";
+                onlineStatusText.textContent = state.opponentName + " جاهز! جاري بدء المباراة...";
               }
             } else {
               onlineStatusText.style.color = "#fde047";
-              onlineStatusText.textContent = "الخصم ضغط على Start وهو مستعد! اضغط Start لبدء اللعبة.";
+              onlineStatusText.textContent = state.opponentName + " ضغط على Start وهو مستعد! اضغط Start لبدء اللعبة.";
             }
           } else if (msg.type === "START_MATCH") {
             state.isOnline = true;
@@ -1666,6 +1718,10 @@
             state.opponentReady = false;
             state.totalRounds = msg.totalRounds;
             state.sharedSeed = msg.seed;
+            if (msg.hostName && String(msg.hostName).trim()) {
+              state.opponentName = String(msg.hostName).trim();
+              opponentNameHudEl.textContent = state.opponentName;
+            }
             btnStartMatch.disabled = false;
             btnStartMatch.textContent = "ابدأ اللعب";
             setupModalEl.classList.add("hidden");
@@ -1677,6 +1733,10 @@
           } else if (msg.type === "SYNC_SCORE") {
             state.opponentScore = msg.score;
             state.opponentRemaining = msg.remaining;
+            if (msg.name && String(msg.name).trim()) {
+              state.opponentName = String(msg.name).trim();
+              opponentNameHudEl.textContent = state.opponentName;
+            }
             opponentScoreEl.textContent = state.opponentScore.toLocaleString();
             opponentCardsEl.textContent = String(state.opponentRemaining);
           } else if (msg.type === "ROUND_DONE") {
@@ -1856,11 +1916,11 @@
         var cardH = Math.round(cardW * 1.4);
 
         var verticalOverlap = Math.round(cardH * 0.41);
-        var giftSpace = isShortLandscape ? 26 : (stageW < 640 ? 36 : 52);
+        var giftSpace = 4;
         var totalNeededH = giftSpace + cardH + verticalOverlap * 3;
 
-        if (totalNeededH > stageH - 6) {
-          var scaleFactor = (stageH - 6) / totalNeededH;
+        if (totalNeededH > stageH - 4) {
+          var scaleFactor = (stageH - 4) / totalNeededH;
           cardW = Math.max(24, Math.floor(cardW * scaleFactor));
           cardH = Math.round(cardW * 1.4);
         }
@@ -1871,26 +1931,6 @@
         var startX = (stageW - totalGridW) / 2;
         var totalPyramidH = giftSpace + cardH + stepY * 3;
         var startY = Math.max(2, (stageH - totalPyramidH) / 2) + giftSpace;
-
-        // Render 3 Peak Gift Boxes
-        var peakCols = [3, 9, 15];
-        var giftSize = isShortLandscape ? 26 : (stageW < 640 ? 36 : 50);
-        for (var pIdx = 0; pIdx < peakCols.length; pIdx++) {
-          var col = peakCols[pIdx];
-          var giftX = startX + col * stepX + cardW / 2;
-          var giftY = startY - (isShortLandscape ? 14 : (stageW < 640 ? 20 : 30));
-          if (!state.peaksCleared[pIdx]) {
-            var giftWrapper = document.createElement("div");
-            giftWrapper.style.position = "absolute";
-            giftWrapper.style.left = giftX + "px";
-            giftWrapper.style.top = giftY + "px";
-            giftWrapper.style.transform = "translate(-50%, -50%)";
-            giftWrapper.style.zIndex = "15";
-            giftWrapper.id = "peak-gift-" + pIdx;
-            giftWrapper.innerHTML = buildGiftBoxSVG(false, giftSize);
-            stageEl.appendChild(giftWrapper);
-          }
-        }
 
         // Render 28 Cards
         for (var i = 0; i < state.tableau.length; i++) {
@@ -1993,12 +2033,14 @@
 
         if (state.isOnline) {
           opponentHudEl.classList.remove("hidden");
+          opponentNameHudEl.textContent = state.opponentName;
           opponentScoreEl.textContent = state.opponentScore.toLocaleString();
           opponentCardsEl.textContent = String(state.opponentRemaining);
           net.send({
             type: "SYNC_SCORE",
             score: state.score,
-            remaining: remainingCards
+            remaining: remainingCards,
+            name: state.playerName
           });
         } else {
           opponentHudEl.classList.add("hidden");
@@ -2032,7 +2074,6 @@
 
       // Check Peak Gift Box Unlocks
       function checkPeakUnlocks() {
-        var giftSize = (stageEl.clientWidth || window.innerWidth) < 640 ? 38 : 52;
         for (var peakIdx = 0; peakIdx < 3; peakIdx++) {
           if (!state.peaksCleared[peakIdx] && state.tableau[peakIdx].cleared) {
             state.peaksCleared[peakIdx] = true;
@@ -2041,15 +2082,6 @@
             state.roundScore += peakBonus;
             saveHighscore();
             sfx.giftUnlock();
-
-            var giftEl = document.getElementById("peak-gift-" + peakIdx);
-            if (giftEl) {
-              var gx = parseFloat(giftEl.style.left);
-              var gy = parseFloat(giftEl.style.top);
-              giftEl.innerHTML = buildGiftBoxSVG(true, giftSize);
-              spawnParticles(gx, gy, ["#38bdf8", "#fde047", "#ffffff", "#60a5fa"], 24);
-              spawnFloatingText(gx, gy - 10, "هدية +" + peakBonus + "!");
-            }
           }
         }
       }
@@ -2294,15 +2326,15 @@
           if (state.isOnline) {
             if (state.score > state.opponentScore) {
               modalBadgeEl.textContent = "🏆";
-              modalTitleEl.textContent = "مبروك! فزت على خصمك أون لاين!";
+              modalTitleEl.textContent = "مبروك! فزت على " + state.opponentName + "!";
             } else if (state.score < state.opponentScore) {
               modalBadgeEl.textContent = "🥈";
-              modalTitleEl.textContent = "فاز خصمك في هذه السلسلة!";
+              modalTitleEl.textContent = "فاز " + state.opponentName + " في هذه السلسلة!";
             } else {
               modalBadgeEl.textContent = "🤝";
               modalTitleEl.textContent = "تعادل مثير بينكما!";
             }
-            finalResultText = "نتيجتك: " + state.score.toLocaleString() + " | نتيجة الخصم: " + state.opponentScore.toLocaleString();
+            finalResultText = state.playerName + ": " + state.score.toLocaleString() + " | " + state.opponentName + ": " + state.opponentScore.toLocaleString();
           } else {
             modalBadgeEl.textContent = "🏆";
             modalTitleEl.textContent = "انتهت جميع البارتيات!";
@@ -2317,7 +2349,9 @@
           modalTitleEl.textContent = isWin
             ? "نهاية البارتي " + state.currentRound + " من " + state.totalRounds
             : "انتهى البارتي " + state.currentRound + " من " + state.totalRounds;
-          modalSubtitleEl.textContent = reasonText + " — السكور الإجمالي محفوظ للبارتي القادم!";
+          modalSubtitleEl.textContent = state.isOnline
+            ? (state.playerName + ": " + state.score.toLocaleString() + " | " + state.opponentName + ": " + state.opponentScore.toLocaleString())
+            : (reasonText + " — السكور الإجمالي محفوظ للبارتي القادم!");
           if (state.isOnline && !state.isHost) {
             modalActionBtn.textContent = "بانتظار المضيف للبارتي التالي...";
             modalActionBtn.onclick = null;
@@ -2350,11 +2384,21 @@
         state.isGameOver = true;
         state.localReady = false;
         state.opponentReady = false;
-        btnStartMatch.disabled = false;
-        btnStartMatch.textContent = state.isOnline ? "Start / ابدأ اللعب" : "ابدأ اللعب";
-        if (state.isOnline) {
-          onlineStatusText.style.color = "#bae6fd";
-          onlineStatusText.textContent = "اضغط على Start عندما تكون مستعداً لسلسلة جديدة.";
+        if (tabOnlineBtn.classList.contains("active")) {
+          if (state.isConnected) {
+            btnStartMatch.disabled = false;
+            btnStartMatch.textContent = "Start / ابدأ اللعب";
+            onlineStatusText.style.color = "#4ade80";
+            onlineStatusText.textContent = state.opponentName + " معك في الغرفة. اضغط على Start عندما تكون مستعداً.";
+          } else {
+            btnStartMatch.disabled = true;
+            btnStartMatch.textContent = "بانتظار دخول الخصم للغرفة...";
+            onlineStatusText.style.color = "#fde047";
+            onlineStatusText.textContent = "لا يمكنك بدء اللعب حتى يدخل الخصم إلى الغرفة.";
+          }
+        } else {
+          btnStartMatch.disabled = false;
+          btnStartMatch.textContent = "ابدأ اللعب";
         }
         modalEl.classList.add("hidden");
         setupModalEl.classList.remove("hidden");
@@ -2437,17 +2481,27 @@
 
       document.getElementById("btn-start-match").addEventListener("click", function () {
         sfx.unlock();
+        var myName = getCleanPlayerName();
         var chosen = parseInt(customRoundsInput.value, 10);
         if (isNaN(chosen) || chosen < 1) chosen = 1;
         if (chosen > 50) chosen = 50;
         state.totalRounds = chosen;
-        if (state.isOnline) {
+        if (tabOnlineBtn.classList.contains("active")) {
+          if (!state.isConnected || !net.conn || !net.conn.open) {
+            btnStartMatch.disabled = true;
+            btnStartMatch.textContent = "بانتظار دخول الخصم للغرفة...";
+            onlineStatusText.style.color = "#fca5a5";
+            onlineStatusText.textContent = "لا يمكنك بدء اللعب قبل دخول الخصم إلى الغرفة!";
+            return;
+          }
+          state.isOnline = true;
           state.localReady = true;
           btnStartMatch.disabled = true;
-          btnStartMatch.textContent = "بانتظار الخصم يضغط Start...";
+          btnStartMatch.textContent = "بانتظار " + state.opponentName + " يضغط Start...";
           net.send({
             type: "PLAYER_READY",
-            totalRounds: chosen
+            totalRounds: chosen,
+            name: myName
           });
           if (state.opponentReady) {
             if (state.isHost) {
@@ -2456,7 +2510,8 @@
               net.send({
                 type: "START_MATCH",
                 totalRounds: chosen,
-                seed: matchSeed
+                seed: matchSeed,
+                hostName: myName
               });
               state.localReady = false;
               state.opponentReady = false;
@@ -2466,11 +2521,11 @@
               initRound(true);
             } else {
               onlineStatusText.style.color = "#4ade80";
-              onlineStatusText.textContent = "الخصم جاهز! جاري بدء المباراة...";
+              onlineStatusText.textContent = state.opponentName + " جاهز! جاري بدء المباراة...";
             }
           } else {
             onlineStatusText.style.color = "#fde047";
-            onlineStatusText.textContent = "تم تأكيد استعدادك! في انتظار ضغط اللاعب الخصم على Start...";
+            onlineStatusText.textContent = "تم تأكيد استعدادك! في انتظار ضغط " + state.opponentName + " على Start...";
           }
           return;
         }
@@ -2492,7 +2547,26 @@
         tabSoloBtn.classList.remove("active");
         onlineSetupBox.classList.remove("hidden");
         net.init();
+        if (state.isConnected && net.conn && net.conn.open) {
+          state.isOnline = true;
+          btnStartMatch.disabled = false;
+          btnStartMatch.textContent = "Start / ابدأ اللعب";
+        } else {
+          btnStartMatch.disabled = true;
+          btnStartMatch.textContent = "بانتظار دخول الخصم للغرفة...";
+          onlineStatusText.style.color = "#fde047";
+          onlineStatusText.textContent = "شارك كود غرفتك أو أدخل كود صديقك؛ لن يبدأ اللعب حتى يدخل الخصم.";
+        }
       });
+
+      if (playerNameInput) {
+        playerNameInput.addEventListener("input", function () {
+          var updatedName = getCleanPlayerName();
+          if (state.isConnected) {
+            net.send({ type: "HELLO_INFO", name: updatedName });
+          }
+        });
+      }
 
       btnCopyCode.addEventListener("click", function () {
         var code = myRoomCodeEl.textContent;
